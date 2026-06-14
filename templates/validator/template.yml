@@ -73,6 +73,8 @@ spec:
         echo -e "│     \033[1;33m IMAGE BUILDER \033[0m                                                                                                           │"
         echo -e "└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘"
       }
+      image-builder-logo
+    - |
       conftest test "$BUILDAH_CONFIG_FILE_PATH" --policy image-builder --namespace image_builder
   after_script:
     - !reference [.after_script, after_script]

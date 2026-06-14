@@ -51,7 +51,7 @@ spec:
 
 ---
 include:
-  - local: "templates/build/script.sh.yml"
+  - local: "templates/builder/script.sh.yml"
 
 "$[[ inputs.job-name ]]":
   image: "$[[ inputs.job-image ]]"

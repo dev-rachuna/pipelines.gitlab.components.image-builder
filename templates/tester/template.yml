@@ -1,0 +1,71 @@
+---
+spec:
+  description: 
+  component: [name, version, reference]
+  inputs:
+    job-name:
+      type: string
+      default: image-tester
+      description: "Nazwa joba GitLab CI publikującego obraz kontenera."
+    job-stage:
+      default: tests
+      description: "Etap pipeline, na którym zostanie uruchomiony job."
+      options: [".pre", "prepare", "dependency", "validate", "build", "deployment", "tests", "publish", ".post"]
+    job-image:
+      description: "Obraz kontenera joba zawierający Buildah wymagany do importowania i publikowania obrazu."
+      type: string
+      default: $CI_REGISTRY_IMAGE:$CI_COMMIT_TAG
+    job-rules:
+      description: "Reguły określające, kiedy job zostanie dodany do pipeline."
+      type: array
+      default:
+        - when: on_success
+    job-needs:
+      description: "Lista jobów wymaganych przed uruchomieniem tego joba."
+      type: array
+      default: []
+    job-resource-group:
+      description: "Nazwa grupy zasobów ograniczającej równoległe wykonywanie joba."
+      type: string
+      default: "${CI_PIPELINE_ID}-${CI_JOB_NAME}"
+    job-before-script:
+      description: "Dodatkowy skrypt wykonywany przed zaimportowaniem i opublikowaniem obrazu."
+      type: string
+      default: ":"
+    job-after-script:
+      description: "Dodatkowy skrypt wykonywany po zakończeniu publikowania obrazu."
+      type: string
+      default: ":"
+
+---
+"$[[ inputs.job-name ]]":
+  image: "$[[ inputs.job-image ]]"
+  stage: "$[[ inputs.job-stage ]]"
+  rules: "$[[ inputs.job-rules ]]"
+  needs: "$[[ inputs.job-needs ]]"
+  artifacts: {}
+  cache: {}
+  resource_group: "$[[ inputs.job-resource-group ]]"
+  variables:
+    GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/image-builder
+    GITLAB_CI_COMPONENTS_VERSION: "$[[ component.reference ]]"
+    DOCS_MD_FILE_PATH: templates/$[[ component.name ]]/README.md
+  extends:
+    - .before_script
+    - .after_script
+  before_script:
+    - !reference [.before_script, before_script]
+    - $[[ inputs.job-before-script ]]
+  script:
+    - |
+      image-builder-logo(){
+        echo -e "┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐"
+        echo -e "│     \033[1;33m IMAGE BUILDER \033[0m                                                                                                           │"
+        echo -e "└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘"
+      }
+      image-builder-logo
+
+    - bash container_test.sh
+  after_script:
+    - !reference [.after_script, after_script]
+    - $[[ inputs.job-after-script ]]
