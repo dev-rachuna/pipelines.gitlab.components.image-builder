@@ -1,0 +1,79 @@
+---
+spec:
+  description: "Waliduje konfigurację obrazu kontenera za pomocą Conftest i polityk Rego komponentu image-builder."
+  component: [name, version, reference]
+  inputs:
+    job-name:
+      type: string
+      default: image-validator
+      description: "Nazwa joba GitLab CI walidującego konfigurację obrazu."
+    job-stage:
+      default: validate
+      description: "Etap pipeline, na którym zostanie uruchomiony job."
+      options: [".pre", "prepare", "dependency", "validate", "build", "deployment", "tests", "publish", ".post"]
+    job-image:
+      description: "Obraz kontenera joba zawierający Conftest i glab wymagane do pobrania polityk oraz walidacji konfiguracji."
+      type: string
+      default: registry.gitlab.com/dev.rachuna/artifacts/containers/conftest:1.2.0
+    job-rules:
+      description: "Reguły określające, kiedy job zostanie dodany do pipeline."
+      type: array
+      default:
+        - when: on_success
+    job-needs:
+      description: "Lista jobów wymaganych przed uruchomieniem tego joba."
+      type: array
+      default: []
+    job-resource-group:
+      description: "Nazwa grupy zasobów ograniczającej równoległe wykonywanie joba."
+      type: string
+      default: "${CI_PIPELINE_ID}-${CI_JOB_NAME}"
+    job-before-script:
+      description: "Dodatkowy skrypt wykonywany przed pobraniem polityk Rego i walidacją konfiguracji."
+      type: string
+      default: ":"
+    job-after-script:
+      description: "Dodatkowy skrypt wykonywany po zakończeniu walidacji konfiguracji."
+      type: string
+      default: ":"
+    buildah-config-file-path:
+      description: "Ścieżka do pliku YAML konfiguracji obrazu przekazywanego do Conftest."
+      type: string
+      default: "config.yml"
+
+---
+"$[[ inputs.job-name ]]":
+  image: "$[[ inputs.job-image ]]"
+  stage: "$[[ inputs.job-stage ]]"
+  rules: "$[[ inputs.job-rules ]]"
+  needs: "$[[ inputs.job-needs ]]"
+  artifacts: {}
+  cache: {}
+  resource_group: "$[[ inputs.job-resource-group ]]"
+  variables:
+    GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/image-builder
+    GITLAB_CI_COMPONENTS_VERSION: "$[[ component.reference ]]"
+    DOCS_MD_FILE_PATH: templates/$[[ component.name ]]/README.md
+    BUILDAH_CONFIG_FILE_PATH: "$[[ inputs.buildah-config-file-path ]]"
+  extends:
+    - .before_script
+    - .after_script
+  before_script:
+    - !reference [.before_script, before_script]
+    - $[[ inputs.job-before-script ]]
+    - | # pobieranie reguł rego
+      glab repo clone "$GITLAB_CI_COMPONENTS_PATH" \
+          "${CI_PROJECT_DIR}/.image-builder" \
+          -- --branch $GITLAB_CI_COMPONENTS_VERSION
+      mv ${CI_PROJECT_DIR}/.image-builder/test/rego/image-builder image-builder
+  script:
+    - |
+      image-builder-logo(){
+        echo -e "┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐"
+        echo -e "│     \033[1;33m IMAGE BUILDER \033[0m                                                                                                           │"
+        echo -e "└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘"
+      }
+      conftest test "$BUILDAH_CONFIG_FILE_PATH" --policy image-builder --namespace image_builder
+  after_script:
+    - !reference [.after_script, after_script]
+    - $[[ inputs.job-after-script ]]

@@ -1,7 +1,7 @@
 # Komponent: publish
 
-Komponent GitLab CI/CD pobiera archiwum obrazu utworzone przez komponent
-`build`, importuje je do lokalnego storage Buildah i publikuje obraz w GitLab
+Komponent GitLab CI/CD pobiera archiwum obrazu utworzone przez job
+`builder`, importuje je do lokalnego storage Buildah i publikuje obraz w GitLab
 Container Registry.
 
 Obraz jest publikowany jako:
@@ -35,7 +35,7 @@ Domyślnie tworzony jest job `image-publisher` w etapie `publish`.
 
 Job wykonuje kolejno:
 
-1. Pobiera z cache plik `container-image.tar` zapisany przez komponent `build`.
+1. Pobiera z cache plik `container-image.tar` zapisany przez job `builder`.
 2. Ustala nazwę obrazu na podstawie `CI_REGISTRY_IMAGE` i
    `RELEASE_CANDIDATE_VERSION`.
 3. Importuje archiwum poleceniem:
@@ -52,7 +52,7 @@ Job wykonuje kolejno:
    ```
 
 Jeżeli `RELEASE_CANDIDATE_VERSION` nie jest ustawiona, komponent używa wersji
-`0.0.1`. Wartość musi być taka sama w jobach `build` i `publish`, ponieważ tag
+`0.0.1`. Wartość musi być taka sama w jobach `builder` i `publisher`, ponieważ tag
 obrazu zapisany w archiwum jest używany jako źródło podczas publikowania.
 
 ## Inputy
@@ -74,7 +74,7 @@ Dozwolone wartości `job-stage` to: `.pre`, `prepare`, `dependency`,
 ## Zależność od komponentu build
 
 Komponent oczekuje pliku `container-image.tar` w cache o kluczu
-`image-builder`. Taki cache jest zapisywany przez komponent `build`.
+`image-builder`. Taki cache jest zapisywany przez job `builder`.
 
 Zalecane jest wskazanie joba budującego przez `job-needs`, aby job publikujący
 nie rozpoczął się przed zakończeniem budowania:
@@ -85,8 +85,8 @@ inputs:
     - image-builder
 ```
 
-Jeżeli zmieniono input `job-name` komponentu `build`, tę samą nazwę należy
-umieścić na liście `job-needs` komponentu `publish`.
+Jeżeli zmieniono input `job-name` w jobie `builder`, tę samą nazwę należy
+umieścić na liście `job-needs`  w jobie `publisher`.
 
 Cache ma politykę `pull`. Komponent nie publikuje ani nie modyfikuje archiwum
 `container-image.tar`.
