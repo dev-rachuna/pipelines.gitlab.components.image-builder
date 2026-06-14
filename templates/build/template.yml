@@ -1,18 +1,18 @@
 ---
 spec:
-  description: 
+  description: "Buduje obraz kontenera za pomocą Buildah na podstawie pliku konfiguracyjnego i zapisuje go jako archiwum Docker."
   component: [name, version, reference]
   inputs:
     job-name:
       type: string
       default: image-builder
-      description: 
+      description: "Nazwa joba GitLab CI budującego obraz kontenera."
     job-stage:
       default: build
       description: "Etap pipeline, na którym zostanie uruchomiony job."
       options: [".pre", "prepare", "dependency", "validate", "build", "deployment", "tests", "publish", ".post"]
     job-image:
-      description: 
+      description: "Obraz kontenera joba zawierający Buildah, yq oraz narzędzia wymagane przez skrypt budowania."
       type: string
       default: registry.gitlab.com/dev.rachuna/artifacts/containers/buildah:1.2.0
     job-rules:
@@ -29,25 +29,25 @@ spec:
       type: string
       default: "${CI_PIPELINE_ID}-${CI_JOB_NAME}"
     job-before-script:
-      description: "Dodatkowy skrypt wykonywany przed uruchomieniem playbooka Ansible."
+      description: "Dodatkowy skrypt wykonywany przed rozpoczęciem budowania obrazu."
       type: string
       default: ":"
     job-after-script:
-      description: "Dodatkowy skrypt wykonywany po uruchomieniu playbooka Ansible."
+      description: "Dodatkowy skrypt wykonywany po zakończeniu budowania obrazu."
       type: string
       default: ":"
     buildah-config-file-path:
-      description: 
+      description: "Ścieżka do pliku YAML opisującego obraz budowany przez Buildah."
       type: string
       default: "config.yml"
     buildah-storage-root:
-      description: 
+      description: "Ścieżka do katalogu root przechowującego dane storage Buildah."
       type: string
-      default: " /tmp/buildah-root"
+      default: "/tmp/buildah-root"
     buildah-storage-nonroot:
-      description: 
+      description: "Ścieżka do katalogu runroot przechowującego tymczasowy stan uruchomieniowy Buildah."
       type: string
-      default: " /tmp/buildah-nonroot"
+      default: "/tmp/buildah-runroot"
 
 ---
 include:
@@ -67,18 +67,17 @@ include:
     policy: push
   resource_group: "$[[ inputs.job-resource-group ]]"
   variables:
-    GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/ansible
+    GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/image-builder
     GITLAB_CI_COMPONENTS_VERSION: "$[[ component.reference ]]"
     DOCS_MD_FILE_PATH: templates/$[[ component.name ]]/README.md
-    BUILDAH_CONFIG_FILE_PATH: config.yml
-    BUILDAH_STORAGE_ROOT: /tmp/buildah-root
-    BUILDAH_STORAGE_RUNROOT: /tmp/buildah-runroot
+    BUILDAH_CONFIG_FILE_PATH: "$[[ inputs.buildah-config-file-path ]]"
+    BUILDAH_STORAGE_ROOT: "$[[ inputs.buildah-storage-root ]]"
+    BUILDAH_STORAGE_RUNROOT: "$[[ inputs.buildah-storage-nonroot ]]"
   extends:
     - .before_script
     - .after_script
   before_script:
     - !reference [.before_script, before_script]
-    - gitlab_ssh_key
     - $[[ inputs.job-before-script ]]
   script:
     - !reference [.image-builder.build.script.sh]
