@@ -1,0 +1,87 @@
+---
+spec:
+  description: "Buduje obraz kontenera za pomocą Buildah na podstawie pliku konfiguracyjnego i zapisuje go jako archiwum Docker."
+  component: [name, version, reference]
+  inputs:
+    job-name:
+      type: string
+      default: image-builder
+      description: "Nazwa joba GitLab CI budującego obraz kontenera."
+    job-stage:
+      default: build
+      description: "Etap pipeline, na którym zostanie uruchomiony job."
+      options: [".pre", "prepare", "dependency", "validate", "build", "deployment", "tests", "publish", ".post"]
+    job-image:
+      description: "Obraz kontenera joba zawierający Buildah, yq oraz narzędzia wymagane przez skrypt budowania."
+      type: string
+      default: registry.gitlab.com/dev.rachuna/artifacts/containers/buildah:1.2.0
+    job-rules:
+      description: "Reguły określające, kiedy job zostanie dodany do pipeline."
+      type: array
+      default:
+        - when: on_success
+    job-needs:
+      description: "Lista jobów wymaganych przed uruchomieniem tego joba."
+      type: array
+      default: []
+    job-resource-group:
+      description: "Nazwa grupy zasobów ograniczającej równoległe wykonywanie joba."
+      type: string
+      default: "${CI_PIPELINE_ID}-${CI_JOB_NAME}"
+    job-before-script:
+      description: "Dodatkowy skrypt wykonywany przed rozpoczęciem budowania obrazu."
+      type: string
+      default: ":"
+    job-after-script:
+      description: "Dodatkowy skrypt wykonywany po zakończeniu budowania obrazu."
+      type: string
+      default: ":"
+    buildah-config-file-path:
+      description: "Ścieżka do pliku YAML opisującego obraz budowany przez Buildah."
+      type: string
+      default: "config.yml"
+    buildah-storage-root:
+      description: "Ścieżka do katalogu root przechowującego dane storage Buildah."
+      type: string
+      default: "/tmp/buildah-root"
+    buildah-storage-nonroot:
+      description: "Ścieżka do katalogu runroot przechowującego tymczasowy stan uruchomieniowy Buildah."
+      type: string
+      default: "/tmp/buildah-runroot"
+
+---
+include:
+  - local: "templates/builder/script.sh.yml"
+
+"$[[ inputs.job-name ]]":
+  image: "$[[ inputs.job-image ]]"
+  stage: "$[[ inputs.job-stage ]]"
+  rules: "$[[ inputs.job-rules ]]"
+  needs: "$[[ inputs.job-needs ]]"
+  artifacts: {}
+  cache:
+    untracked: true
+    key: "image-builder"
+    paths:
+      - container-image.tar
+    policy: push
+  resource_group: "$[[ inputs.job-resource-group ]]"
+  variables:
+    GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/image-builder
+    GITLAB_CI_COMPONENTS_VERSION: "$[[ component.reference ]]"
+    DOCS_MD_FILE_PATH: templates/$[[ component.name ]]/README.md
+    FULL_IMAGE_NAME: "$CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION"
+    BUILDAH_CONFIG_FILE_PATH: "$[[ inputs.buildah-config-file-path ]]"
+    BUILDAH_STORAGE_ROOT: "$[[ inputs.buildah-storage-root ]]"
+    BUILDAH_STORAGE_RUNROOT: "$[[ inputs.buildah-storage-nonroot ]]"
+  extends:
+    - .before_script
+    - .after_script
+  before_script:
+    - !reference [.before_script, before_script]
+    - $[[ inputs.job-before-script ]]
+  script:
+    - !reference [.image-builder.build.script.sh]
+  after_script:
+    - !reference [.after_script, after_script]
+    - $[[ inputs.job-after-script ]]

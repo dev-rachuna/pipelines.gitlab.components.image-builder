@@ -1,0 +1,8 @@
+![GitLab Stars](https://img.shields.io/gitlab/stars/dev.rachuna/pipelines/gitlab/components/image-builder)
+![GitLab Forks](https://img.shields.io/gitlab/forks/dev.rachuna/pipelines/gitlab/components/image-builder)
+![Repository Type](https://img.shields.io/badge/Repository%20type-gitlab%20components-orange)
+![GitLab Release](https://img.shields.io/gitlab/v/release/dev.rachuna/pipelines/gitlab/components/image-builder)
+![Gitlab Pipeline Status](https://img.shields.io/gitlab/pipeline-status/dev.rachuna/pipelines/gitlab/components/image-builder)
+![GitLab Issues](https://img.shields.io/gitlab/issues/open/dev.rachuna/pipelines/gitlab/components/image-builder)
+![GitLab Merge Requests](https://img.shields.io/gitlab/merge-requests/open/dev.rachuna/pipelines/gitlab/components/image-builder)
+![GitLab Contributors](https://img.shields.io/gitlab/contributors/dev.rachuna/pipelines/gitlab/components/image-builder)

@@ -1,93 +1,226 @@
-# image-builder
+# <img src=".gitlab/container.png" alt="Container" height="30"/> Image Builder CI/CD Components
 
-Komponent technologiczny image-builder
+::include{file=.gitlab/badges.md}
 
-## Getting started
+Zestaw komponentów GitLab CI/CD do walidowania konfiguracji, budowania,
+publikowania, testowania i skanowania obrazów kontenerów.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Komponenty
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+| Komponent | Zastosowanie | Domyślny job |
+|---|---|---|
+| [`validator`](templates/validator/README.md) | Walidacja `config.yml` za pomocą Conftest i polityk Rego | `image-validator` |
+| [`builder`](templates/builder/README.md) | Budowanie obrazu za pomocą Buildah i eksport do `container-image.tar` | `image-builder` |
+| [`publisher`](templates/publisher/README.md) | Import archiwum i publikacja obrazu w GitLab Container Registry | `image-publisher` |
+| [`tester`](templates/tester/README.md) | Testy funkcjonalne obrazu przez repozytoryjny `container_test.sh` | `image-tester` |
+| [`trivy`](templates/trivy/README.md) | Skanowanie podatności, generowanie SBOM i raportów bezpieczeństwa | `trivy` |
 
-## Add your files
+Wszystkie komponenty są wersjonowane wspólnie. Dla stabilnych pipeline należy
+używać pełnego taga SemVer, na przykład `1.0.0`.
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Szybki start
 
+Komponenty korzystają z ukrytych jobów `.before_script` i `.after_script`
+dostarczanych przez repozytorium `bootstrap`. Przykładowy kompletny pipeline:
+
+```yaml
+stages:
+  - validate
+  - build
+  - publish
+  - tests
+
+include:
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_before_script@1.0.0
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_after_script@1.0.0
+
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/validator@1.0.0
+    inputs:
+      buildah-config-file-path: config.yml
+
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/builder@1.0.0
+    inputs:
+      buildah-config-file-path: config.yml
+      job-needs:
+        - image-validator
+
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/publisher@1.0.0
+    inputs:
+      job-needs:
+        - image-builder
+
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/tester@1.0.0
+    inputs:
+      job-image: $CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION
+      job-needs:
+        - image-publisher
+
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/trivy@1.0.0
+    inputs:
+      trivy-image-to-scan: $CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION
+      job-needs:
+        - image-publisher
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/dev.rachuna/pipelines/gitlab/components/image-builder.git
-git branch -M main
-git push -uf origin main
+
+Pipeline wymaga plików `config.yml` i `container_test.sh` w projekcie. Tester
+można pominąć, jeżeli projekt nie dostarcza własnych testów funkcjonalnych.
+
+> [!warning]
+> Komponent `validator` klonuje polityki Rego przez `glab` i wymaga zmiennej
+> `GITLAB_TOKEN` przygotowanej dla komponentu bootstrap `_before_script`.
+> Joby `publisher` i `trivy` wymagają dostępu do GitLab Container Registry.
+
+## Przepływ obrazu
+
+```text
+config.yml
+    │
+    ▼
+validator ──► builder ── cache: container-image.tar ──► publisher
+                                                        │
+                                                        ▼
+                                             GitLab Container Registry
+                                                        │
+                                          ┌─────────────┴─────────────┐
+                                          ▼                           ▼
+                                       tester                       trivy
 ```
 
-## Integrate with your tools
+1. `validator` sprawdza konfigurację za pomocą polityk Rego.
+2. `builder` tworzy obraz i zapisuje go jako `container-image.tar` w cache o
+   kluczu `image-builder`.
+3. `publisher` pobiera archiwum z cache i publikuje obraz jako
+   `$CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION`.
+4. `tester` uruchamia `container_test.sh` bezpośrednio w opublikowanym obrazie.
+5. `trivy` skanuje obraz z rejestru, publikuje raporty i blokuje pipeline dla
+   podatności `CRITICAL`.
 
-* [Set up project integrations](https://gitlab.com/dev.rachuna/pipelines/gitlab/components/image-builder/-/settings/integrations)
+Jeżeli `RELEASE_CANDIDATE_VERSION` nie jest ustawiona, komponenty `builder` i
+`publisher` używają wartości `0.0.1`. Zalecane jest ustawienie wersji przez
+osobny job wersjonujący i przekazanie tej samej wartości do wszystkich jobów.
 
-## Collaborate with your team
+## Konfiguracja obrazu
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Minimalny plik `config.yml`:
 
-## Test and Deploy
+```yaml
+base_image: debian:12-slim
 
-Use the built-in continuous integration in GitLab.
+labels:
+  maintainer: platform@example.com
+  image_source: https://gitlab.example.com/group/project
+```
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+Przykład rozszerzony:
 
-***
+```yaml
+base_image: debian:12-slim
 
-# Editing this README
+labels:
+  maintainer: platform@example.com
+  image_source: https://gitlab.example.com/group/project
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+packages:
+  - curl
+  - ca-certificates
 
-## Suggestions for a good README
+copy:
+  - source: ./bin/app
+    destination: /usr/local/bin/app
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+env:
+  APP_ENV: production
 
-## Name
-Choose a self-explaining name for your project.
+extra_commands:
+  - chmod +x /usr/local/bin/app
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+user:
+  name: app
+  shell: /bin/bash
+  home: /home/app
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+set_user: app
+entrypoint: /usr/local/bin/app
+cmd: --help
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Szczegółowy format konfiguracji znajduje się w dokumentacji komponentów
+[`validator`](templates/validator/README.md) i
+[`builder`](templates/builder/README.md).
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Wspólne inputy
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Każdy komponent udostępnia następujące inputy:
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+| Input | Zastosowanie |
+|---|---|
+| `job-name` | Nazwa tworzonego joba GitLab CI |
+| `job-stage` | Etap pipeline, w którym zostanie uruchomiony job |
+| `job-image` | Obraz kontenera używany przez job |
+| `job-rules` | Reguły określające warunki dodania joba do pipeline |
+| `job-needs` | Lista jobów wymaganych przed uruchomieniem komponentu |
+| `job-resource-group` | Grupa zasobów ograniczająca równoległe wykonanie |
+| `job-before-script` | Dodatkowy skrypt wykonywany przed główną logiką joba |
+| `job-after-script` | Dodatkowy skrypt wykonywany po głównej logice joba |
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Inputy specyficzne dla komponentów:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+| Komponent | Input | Zastosowanie |
+|---|---|---|
+| `validator` | `buildah-config-file-path` | Ścieżka do walidowanego pliku YAML |
+| `builder` | `buildah-config-file-path` | Ścieżka do konfiguracji budowanego obrazu |
+| `builder` | `buildah-storage-root` | Katalog root storage Buildah |
+| `builder` | `buildah-storage-nonroot` | Katalog runroot Buildah |
+| `trivy` | `trivy-image-to-scan` | Pełna nazwa obrazu skanowanego przez Trivy |
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Szczegółowe typy i wartości domyślne są opisane w dokumentacji każdego
+komponentu.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## Wymagane zmienne
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+| Zmienna | Używana przez | Opis |
+|---|---|---|
+| `GITLAB_TOKEN` | `validator`, bootstrap | Token używany przez `glab` do pobrania polityk Rego |
+| `RELEASE_CANDIDATE_VERSION` | `builder`, `publisher`, przykłady testów | Tag budowanego i publikowanego obrazu |
+| `CI_REGISTRY` | `publisher`, `trivy` | Adres GitLab Container Registry |
+| `CI_REGISTRY_IMAGE` | `builder`, `publisher`, `tester`, `trivy` | Ścieżka obrazu bieżącego projektu |
+| `CI_REGISTRY_USER` | `publisher`, `trivy` | Użytkownik rejestru kontenerów |
+| `CI_REGISTRY_PASSWORD` | `publisher`, `trivy` | Hasło lub token rejestru kontenerów |
 
-## License
-For open source projects, say how it is licensed.
+Zmienne `CI_REGISTRY*` są standardowo dostarczane przez GitLab, gdy Container
+Registry jest włączony dla projektu. Poświadczenia muszą mieć prawo do pobrania
+i, dla komponentu `publisher`, publikowania obrazu.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+## Artefakty i cache
+
+| Komponent | Wynik |
+|---|---|
+| `builder` | Zapisuje `container-image.tar` w cache `image-builder` z polityką `push` |
+| `publisher` | Pobiera `container-image.tar` z cache z polityką `pull` |
+| `trivy` | Publikuje raporty JSON, HTML, SARIF, CycloneDX, JUnit i Container Scanning |
+
+Komponent `trivy` przechowuje bazę i dane robocze w cache `.trivycache/`.
+
+## Struktura repozytorium
+
+```text
+.
+├── templates/
+│   ├── builder/
+│   │   ├── README.md
+│   │   ├── script.sh.yml
+│   │   └── template.yml
+│   ├── publisher/
+│   ├── tester/
+│   ├── trivy/
+│   └── validator/
+├── test/
+│   └── rego/
+│       └── image-builder/
+├── .gitlab/
+└── README.md
+```
+
+---
+
+::include{file=.gitlab/footer.md}
