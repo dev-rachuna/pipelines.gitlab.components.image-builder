@@ -1,4 +1,4 @@
-# Komponent: publish
+# Komponent: publisher
 
 Komponent GitLab CI/CD pobiera archiwum obrazu utworzone przez job
 `builder`, importuje je do lokalnego storage Buildah i publikuje obraz w GitLab
@@ -16,10 +16,10 @@ $CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION
 include:
   - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_before_script@1.0.0
   - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_after_script@1.0.0
-  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/build@1.0.0
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/builder@1.0.0
     inputs:
       job-name: image-builder
-  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/publish@1.0.0
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/publisher@1.0.0
     inputs:
       job-needs:
         - image-builder
@@ -71,7 +71,7 @@ obrazu zapisany w archiwum jest używany jako źródło podczas publikowania.
 Dozwolone wartości `job-stage` to: `.pre`, `prepare`, `dependency`,
 `validate`, `build`, `deployment`, `tests`, `publish` i `.post`.
 
-## Zależność od komponentu build
+## Zależność od komponentu builder
 
 Komponent oczekuje pliku `container-image.tar` w cache o kluczu
 `image-builder`. Taki cache jest zapisywany przez job `builder`.
@@ -98,7 +98,7 @@ można ograniczyć na przykład do domyślnej gałęzi i tagów:
 
 ```yaml
 include:
-  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/publish@1.0.0
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/publisher@1.0.0
     inputs:
       job-rules:
         - if: '$CI_COMMIT_TAG'

@@ -1,4 +1,4 @@
-# Komponent: build
+# Komponent: builder
 
 Komponent GitLab CI/CD buduje obraz kontenera za pomocą Buildah na podstawie
 pliku YAML. Gotowy obraz zapisuje w pliku `container-image.tar` i publikuje w
@@ -12,7 +12,7 @@ Komponent nie wysyła obrazu bezpośrednio do rejestru kontenerów.
 include:
   - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_before_script@1.0.0
   - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/bootstrap/_after_script@1.0.0
-  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/build@1.0.0
+  - component: $CI_SERVER_FQDN/dev.rachuna/pipelines/gitlab/components/image-builder/builder@1.0.0
     inputs:
       job-stage: build
       buildah-config-file-path: config.yml

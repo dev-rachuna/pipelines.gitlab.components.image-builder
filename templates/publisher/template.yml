@@ -1,6 +1,6 @@
 ---
 spec:
-  description: "Pobiera obraz z archiwum utworzonego przez komponent build i publikuje go w GitLab Container Registry."
+  description: "Pobiera obraz z archiwum utworzonego przez komponent builder i publikuje go w GitLab Container Registry."
   component: [name, version, reference]
   inputs:
     job-name:

@@ -70,6 +70,7 @@ include:
     GITLAB_CI_COMPONENTS_PATH: dev.rachuna/pipelines/gitlab/components/image-builder
     GITLAB_CI_COMPONENTS_VERSION: "$[[ component.reference ]]"
     DOCS_MD_FILE_PATH: templates/$[[ component.name ]]/README.md
+    FULL_IMAGE_NAME: "$CI_REGISTRY_IMAGE:$RELEASE_CANDIDATE_VERSION"
     BUILDAH_CONFIG_FILE_PATH: "$[[ inputs.buildah-config-file-path ]]"
     BUILDAH_STORAGE_ROOT: "$[[ inputs.buildah-storage-root ]]"
     BUILDAH_STORAGE_RUNROOT: "$[[ inputs.buildah-storage-nonroot ]]"

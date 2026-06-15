@@ -1,18 +1,18 @@
 ---
 spec:
-  description: 
+  description: "Uruchamia skrypt container_test.sh wewnątrz wskazanego obrazu kontenera w celu wykonania testów funkcjonalnych obrazu."
   component: [name, version, reference]
   inputs:
     job-name:
       type: string
       default: image-tester
-      description: "Nazwa joba GitLab CI publikującego obraz kontenera."
+      description: "Nazwa joba GitLab CI uruchamiającego testy obrazu kontenera."
     job-stage:
       default: tests
       description: "Etap pipeline, na którym zostanie uruchomiony job."
       options: [".pre", "prepare", "dependency", "validate", "build", "deployment", "tests", "publish", ".post"]
     job-image:
-      description: "Obraz kontenera joba zawierający Buildah wymagany do importowania i publikowania obrazu."
+      description: "Obraz kontenera poddawany testom; musi umożliwiać wykonanie skryptu container_test.sh za pomocą Bash."
       type: string
       default: $CI_REGISTRY_IMAGE:$CI_COMMIT_TAG
     job-rules:
@@ -29,11 +29,11 @@ spec:
       type: string
       default: "${CI_PIPELINE_ID}-${CI_JOB_NAME}"
     job-before-script:
-      description: "Dodatkowy skrypt wykonywany przed zaimportowaniem i opublikowaniem obrazu."
+      description: "Dodatkowy skrypt wykonywany w testowanym obrazie przed uruchomieniem container_test.sh."
       type: string
       default: ":"
     job-after-script:
-      description: "Dodatkowy skrypt wykonywany po zakończeniu publikowania obrazu."
+      description: "Dodatkowy skrypt wykonywany po zakończeniu testów obrazu."
       type: string
       default: ":"
 
